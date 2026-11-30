@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Delivery Confirmation</title>
+  <title>AAB Forms</title>
 
   <style>
     *, *::before, *::after {
@@ -193,6 +193,7 @@ let formUrl          = null;
 (async function init() {
   const params   = new URLSearchParams(window.location.search);
   const driverId = (params.get('id') || '').trim();
+  const formKey  = (params.get('form') || '').trim();   // e.g. "cheque"; empty = delivery
 
   if (!driverId) {
     showError('No driver ID in link. Please use the personal link sent to you on WhatsApp.');
@@ -202,7 +203,7 @@ let formUrl          = null;
   setStatus('waiting', 'Loading…');
 
   try {
-    const res  = await fetch(`${WORKER_URL}?id=${encodeURIComponent(driverId)}`);
+    const res  = await fetch(`${WORKER_URL}?id=${encodeURIComponent(driverId)}` + (formKey ? `&form=${encodeURIComponent(formKey)}` : ''));
     const data = await res.json();
 
     if (!res.ok || data.error) {
@@ -212,7 +213,7 @@ let formUrl          = null;
 
     formUrl = data.formUrl;
     driverName.textContent = data.name + ' —';
-    document.title = data.name + ' | Delivery Form';
+    document.title = data.name + ' | ' + (data.title || 'Delivery Form');
 
     iframe.addEventListener('load', onIframeLoad);
 
