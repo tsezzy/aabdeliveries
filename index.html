@@ -101,6 +101,30 @@
       flex-shrink: 0;
     }
 
+    #form-tabs {
+      margin-left: auto;
+      display: none;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      padding: 5px 12px;
+      border: 1px solid #3b82f6;
+      border-radius: 4px;
+      background: #fff;
+      color: #3b82f6;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      background: #3b82f6;
+      color: #fff;
+    }
+
     #reload-btn:hover {
       background: #2563eb;
     }
@@ -150,6 +174,10 @@
   <div id="status-dot"></div>
   <span id="driver-name"></span>
   <span id="status-text">Loading…</span>
+  <div id="form-tabs">
+    <button class="tab-btn" data-form="delivery" onclick="switchForm('delivery')">Delivery</button>
+    <button class="tab-btn" data-form="cheque" onclick="switchForm('cheque')">Cheque</button>
+  </div>
   <button id="reload-btn" onclick="reloadForm()">↺ Reload Form</button>
 </div>
 
@@ -178,6 +206,7 @@ const statusBar     = document.getElementById('status-bar');
 const statusText    = document.getElementById('status-text');
 const driverName    = document.getElementById('driver-name');
 const reloadBtn     = document.getElementById('reload-btn');
+const formTabs      = document.getElementById('form-tabs');
 const errorScreen   = document.getElementById('error-screen');
 const errorMsg      = document.getElementById('error-msg');
 const formContainer = document.getElementById('form-container');
@@ -188,12 +217,16 @@ let isChecking       = false;
 let isReloading      = false;
 let checkTimer       = null;
 let formUrl          = null;
+let currentForm      = 'delivery';
+let driverIdGlobal   = '';
+let driverNameText   = '';
 
 /* ── Boot ────────────────────────────────────────────────────── */
 (async function init() {
   const params   = new URLSearchParams(window.location.search);
   const driverId = (params.get('id') || '').trim();
-  const formKey  = (params.get('form') || '').trim();   // e.g. "cheque"; empty = delivery
+  currentForm    = (params.get('form') || 'delivery').trim().toLowerCase();
+  driverIdGlobal = driverId;
 
   if (!driverId) {
     showError('No driver ID in link. Please use the personal link sent to you on WhatsApp.');
@@ -203,7 +236,7 @@ let formUrl          = null;
   setStatus('waiting', 'Loading…');
 
   try {
-    const res  = await fetch(`${WORKER_URL}?id=${encodeURIComponent(driverId)}` + (formKey ? `&form=${encodeURIComponent(formKey)}` : ''));
+    const res  = await fetch(workerUrl(driverId, currentForm));
     const data = await res.json();
 
     if (!res.ok || data.error) {
@@ -212,7 +245,9 @@ let formUrl          = null;
     }
 
     formUrl = data.formUrl;
+    driverNameText = data.name;
     driverName.textContent = data.name + ' —';
+    updateSwitchBtn();
     document.title = data.name + ' | ' + (data.title || 'Delivery Form');
 
     iframe.addEventListener('load', onIframeLoad);
@@ -231,6 +266,47 @@ let formUrl          = null;
     showError('Could not connect. Please check your internet and try again.');
   }
 })();
+
+/* ── Form switching (Delivery <-> Cheque) ───────────────────── */
+function workerUrl(id, form) {
+  return `${WORKER_URL}?id=${encodeURIComponent(id)}&form=${encodeURIComponent(form)}`;
+}
+
+function updateSwitchBtn() {
+  formTabs.style.display = 'flex';
+  reloadBtn.style.marginLeft = '0';
+  formTabs.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.form === currentForm));
+}
+
+async function switchForm(next) {
+  if (next === currentForm) return;
+  formTabs.querySelectorAll('.tab-btn').forEach(b => b.disabled = true);
+  try {
+    const res  = await fetch(workerUrl(driverIdGlobal, next));
+    const data = await res.json();
+    if (!res.ok || data.error) { setStatus('error', 'Could not load that form.', { showReloadBtn: true }); return; }
+
+    currentForm = next;
+    formUrl     = data.formUrl;
+    document.title = driverNameText + ' | ' + (data.title || '');
+    updateSwitchBtn();
+
+    // keep the URL in sync so a refresh stays on the same form
+    const u = new URL(window.location.href);
+    u.searchParams.set('form', next);
+    history.replaceState(null, '', u);
+
+    iframe.src = formUrl;
+    setStatus(locationCaptured ? 'success' : 'waiting',
+              (locationCaptured ? 'Location confirmed ✓ ' : '') + (data.title || '') + ' loaded',
+              { showReloadBtn: true });
+  } catch (e) {
+    setStatus('error', 'Could not connect. Please try again.', { showReloadBtn: true });
+  } finally {
+    formTabs.querySelectorAll('.tab-btn').forEach(b => b.disabled = false);
+  }
+}
 
 /* ── Screens ─────────────────────────────────────────────────── */
 function showError(msg) {
