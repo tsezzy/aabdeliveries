@@ -245,7 +245,7 @@ let driverNameText   = '';
       return;
     }
 
-    formUrl = data.formUrl;
+    formUrl = withCamera(data.formUrl);
     driverNameText = data.name;
     driverName.textContent = data.name + ' —';
     updateSwitchBtn();
@@ -268,6 +268,11 @@ let driverNameText   = '';
   }
 })();
 
+// Zoho needs this (with allow="camera" on the iframe) to capture photos inside an embedded form.
+function withCamera(url) {
+  return url + (url.includes('?') ? '&' : '?') + 'zf_enablecamera=true';
+}
+
 /* ── Form switching (Delivery <-> Cheque) ───────────────────── */
 function workerUrl(id, form) {
   return `${WORKER_URL}?id=${encodeURIComponent(id)}&form=${encodeURIComponent(form)}`;
@@ -289,7 +294,7 @@ async function switchForm(next) {
     if (!res.ok || data.error) { setStatus('error', 'Could not load that form.', { showReloadBtn: true }); return; }
 
     currentForm = next;
-    formUrl     = data.formUrl;
+    formUrl     = withCamera(data.formUrl);
     document.title = driverNameText + ' | ' + (data.title || '');
     updateSwitchBtn();
 
