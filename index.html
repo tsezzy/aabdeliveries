@@ -27,6 +27,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
       font-size: 13px;
       font-weight: 500;
       color: #444;
@@ -177,6 +178,7 @@
   <div id="form-tabs">
     <button class="tab-btn" data-form="delivery" onclick="switchForm('delivery')">Delivery</button>
     <button class="tab-btn" data-form="cheque" onclick="switchForm('cheque')">Cheque</button>
+    <button class="tab-btn" data-form="service" onclick="switchForm('service')">Service</button>
   </div>
   <button id="reload-btn" onclick="reloadForm()">↺ Reload Form</button>
 </div>
@@ -273,7 +275,7 @@ function withCamera(url) {
   return url + (url.includes('?') ? '&' : '?') + 'zf_enablecamera=true';
 }
 
-/* ── Form switching (Delivery <-> Cheque) ───────────────────── */
+/* ── Form switching (Delivery / Cheque / Service) ───────────────────── */
 function workerUrl(id, form) {
   return `${WORKER_URL}?id=${encodeURIComponent(id)}&form=${encodeURIComponent(form)}`;
 }
